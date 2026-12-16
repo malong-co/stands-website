@@ -131,6 +131,10 @@ def head(title, desc, name, og=None):
 <meta property="og:image" content="{og or P + 'img/gallery.jpg'}">
 <meta property="og:locale" content="{'en_US' if EN() else 'ko_KR'}">
 <meta name="theme-color" content="#F0F0EE">
+<link rel="icon" href="{P}img/favicon/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="{P}img/favicon/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="{P}img/favicon/icon-192.png">
+<link rel="apple-touch-icon" href="{P}img/favicon/apple-touch-icon.png">
 <!-- Google Analytics 4 -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-4HENTDTYNP"></script>
 <script>window.dataLayer=window.dataLayer||[];function gtag(){{dataLayer.push(arguments);}}gtag('js',new Date());gtag('config','G-4HENTDTYNP',{{site_language:'{LANG}'}});</script>
@@ -1151,6 +1155,8 @@ def build():
         if os.path.isdir(os.path.join(ROOT, d)):
             shutil.copytree(os.path.join(ROOT, d), os.path.join(OUT_ROOT, d))
     open(os.path.join(OUT_ROOT, '.nojekyll'), 'w').close()
+    if os.path.exists(os.path.join(ROOT, 'img', 'favicon', 'favicon.ico')):  # browsers also ask for /favicon.ico at the root
+        shutil.copy(os.path.join(ROOT, 'img', 'favicon', 'favicon.ico'), os.path.join(OUT_ROOT, 'favicon.ico'))
     for LANG, P, OUT in (('ko', '', OUT_ROOT), ('en', '../', os.path.join(OUT_ROOT, 'en'))):
         os.makedirs(OUT, exist_ok=True)
         build_lang()
