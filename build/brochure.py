@@ -116,7 +116,7 @@ CHAPTERS = [  # number, title, subtitle (ko, en), opener photo, focus
 ]
 
 # Which service fits which client and situation (brochure 7–9 and the comparison page).
-# Questions are draft copy (2026-12). Deliverables for dealing and projects are still to be given by STANDS.
+# Questions are draft copy (2026-12).
 SERVICE_FIT = {
     'dealing': {
         'q': ('공간과 컬렉션에 맞는 작품을 찾고 계신가요?', 'Looking for works that suit your space and collection?'),
@@ -125,7 +125,6 @@ SERVICE_FIT = {
         'existing': True,
         'client': ('법인 · 호텔 · 오피스', 'Companies · hotels · offices'),
         'review': ('해당 없음', 'Not required'), 'review_req': False,
-        'out_ko': [], 'out_en': [],
     },
     'projects': {
         'q': ('브랜드와 공간을 위한 새 작품이 필요하신가요?', 'Need a new work for your brand or space?'),
@@ -134,7 +133,6 @@ SERVICE_FIT = {
         'existing': False,
         'client': ('브랜드 · 기업 · 공간 운영사', 'Brands · companies · space operators'),
         'review': ('해당 없음', 'Not required'), 'review_req': False,
-        'out_ko': [], 'out_en': [],
     },
     'architectural': {
         'q': ('설치 의무가 있는 건축물의 미술작품을 준비하고 계신가요?', 'Preparing the required artwork for a new building?'),
@@ -143,9 +141,6 @@ SERVICE_FIT = {
         'existing': False,
         'client': ('시행사 · 건축주', 'Developers · building owners'),
         'review': ('필수 · STANDS가 심의 대행', 'Required · STANDS handles the review'), 'review_req': True,
-        # from the four delivery phases on the case-study pages (site.yml case_phases)
-        'out_ko': ['작품 제안서', '배치도 · 투시도', '예산계획서', '심의도서', '제작 사양서', '설치계획서', '관리 매뉴얼'],
-        'out_en': ['Artwork proposal', 'Site plan · perspectives', 'Budget plan', 'Review documents', 'Fabrication specifications', 'Installation plan', 'Care manual'],
     },
 }
 
@@ -230,8 +225,6 @@ def pages():
 
     # which service fits which situation: comparison table, then one page per service with a tag block
     fits = SERVICE_FIT
-    def tbd_or(v):
-        return f'<span class="tbd">{E(U("[산출물 입력]", "[Deliverables TBC]"))}</span>' if not v else ''.join(f'<li>{E(x)}</li>' for x in v)
     def mark(on):
         return '●' if on else '○'
     heads = ''
@@ -260,7 +253,6 @@ def pages():
         chips = ''.join(f'<li>{E(x)}</li>' for x in items or [])
         label = str(sv.get('label', '')).strip()
         src, cap = sv_imgs[i]
-        out = f['out_ko'] if not B.EN() else f['out_en']
         ill = f'img/illust/service-0{i+1}.svg'
         art = f'<img class="sv-ill" src="{SRC(ill)}" alt="">' if os.path.exists(os.path.join(B.ROOT, ill)) else ''
         P.append(('', 'Practice', f'''
@@ -276,7 +268,6 @@ def pages():
                 <div><dt>{U("고객", "Client")}</dt><dd>{E(U(*f['client']))}</dd></div>
                 <div><dt>{U("심의", "Review")}</dt><dd>{f'<b>{E(U(*f["review"]))}</b>' if f['review_req'] else E(U(*f['review']))}</dd></div>
                 <div><dt>{U("수행 범위", "Scope")}</dt><dd><ul class="chips">{chips}</ul></dd></div>
-                <div><dt>{U("산출물", "Deliverables")}</dt><dd><ul class="chips out">{tbd_or(out)}</ul></dd></div>
               </dl>
               {art}
             </div>
