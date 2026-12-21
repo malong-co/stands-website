@@ -60,13 +60,13 @@ def IMG(src, cls='', cap='', num=None, pos=None):
 # ---------------------------------------------------------------------------
 # content
 # ---------------------------------------------------------------------------
-def entries(folder):
+def entries(folder, keep_hidden=False):
     out = []
     for name in sorted(os.listdir(os.path.join(B.CONTENT, folder))):
         if name.endswith('.md'):
             d = B.read_md(os.path.join(B.CONTENT, folder, name))
             d['_file'] = f'content/{folder}/{name}'
-            if not d.get('hidden') and not d.get('sample'):
+            if keep_hidden or (not d.get('hidden') and not d.get('sample')):
                 out.append(d)
     return sorted(out, key=lambda d: d.get('order', 99))
 
@@ -110,7 +110,7 @@ def facts(p, artists):
 # ---------------------------------------------------------------------------
 CHAPTERS = [  # number, title, subtitle (ko, en), opener photo, focus
     ('01', 'Practice', ('하는 일', 'What we do'), 'img/projects/nabillera/detail-01.jpg', '50% 50%'),
-    ('02', 'Method', ('일하는 방식', 'How we work'), 'img/projects/crystal-gate/detail-02.jpg', '50% 45%'),
+    ('02', 'Method', ('일하는 방식', 'How we work'), 'img/projects/lagoon-interrace/dohoon-2.jpg', '50% 45%'),
     ('03', 'Works', ('프로젝트', 'Projects'), 'img/projects/our-portrait/detail-01.jpg', '50% 45%'),
     ('04', 'People', ('작가와 파트너', 'Artists & partner'), 'img/artists/kim-byoungho/silent-propagations-236-2022.jpg', '50% 50%'),
 ]
@@ -137,6 +137,7 @@ def pages():
     projects = entries('projects')
     artists = [a for a in entries('artists')
                if not is_tbd(a.get('summary')) and '자리입니다' not in str(a.get('summary'))]
+    all_artists = entries('artists', keep_hidden=True)
     afile = {a['_file']: a for a in artists}
     byfile = {p['_file']: p for p in projects}
     featured = [byfile[f] for f in home.get('featured_projects', []) if f in byfile] or projects[:2]
@@ -175,14 +176,15 @@ def pages():
     P.append(opener(CHAPTERS[0]))
 
     # photos that show each line of work (real works and projects, captioned)
-    hg = byfile.get('content/projects/horizontal-gardens.md') or (projects[0] if projects else {})
+    lg = byfile.get('content/projects/lagoon-interrace.md') or {}
     cap1, img1 = art_cap('content/artists/artist-01.md')   # gallery installation → dealing
     cap4, img4 = art_cap('content/artists/artist-04.md')   # atrium installation → art projects
-    sv_imgs = [(img1, cap1), (img4, cap4),
-               ((hg.get('gallery') or [hg.get('cover')])[1 if len(hg.get('gallery') or []) > 1 else 0], f"{work_title(hg)} — {work_artist(hg, artists)}")]
+    lg_r = {os.path.basename(r.get('image') or ''): r for r in (lg.get('results') or [])}
+    pick = lg_r.get('byoungjin-2.jpg') or next(iter(lg_r.values()), {})
+    sv_imgs = [(img1, cap1), (img4, cap4), (pick.get('image'), B.LI(pick, 'caption'))]
 
     cells = ''
-    card_imgs = [sv_imgs[0][0], sv_imgs[1][0], hg.get('cover'), home.get('statement_image')]
+    card_imgs = [sv_imgs[0][0], sv_imgs[1][0], (lg_r.get('taein-2.jpg') or {}).get('image') or lg.get('cover'), home.get('statement_image')]
     for i, it in enumerate(wwd[:4]):
         lis = ''.join(f'<li>{E(x)}</li>' for x in (B.LI(it, 'items') or []))
         im = IMG(card_imgs[i]) if i < len(card_imgs) and card_imgs[i] else ''
@@ -236,70 +238,165 @@ def pages():
           <blockquote class="pull big">{E(sentences(paras[0])[0] if paras else '')}</blockquote>
           <div class="cols-2 ab-copy">{''.join(PARA(x) for x in paras[:1] + paras[2:])}</div>
         </div>
-        {IMG('img/projects/forest-of-dream/detail-03.jpg', 'ab-img')}
+        {IMG('img/projects/horizontal-gardens/detail-01.jpg', 'ab-img')}
       </div>''', ('entry', 'About')))
 
     # 03 Works -----------------------------------------------------------------
     P.append(opener(CHAPTERS[2]))
 
-    def feature(p, n):
-        """Three pages: half-page photo with facts, article with pull quote, photo sequence."""
-        gal = p.get('gallery') or []
-        text = body_paras(p)
-        title = work_title(p)
-        out = [('bleed-left', 'Works', f'''
-          {IMG(p.get('cover'), 'ft-img')}
-          <div class="ft-text">
-            <span class="mono num">FEATURE · PROJECT {n:02d}</span>
-            <h2 class="feature-title">{E(title)}</h2>
-            <p class="standfirst">{E(B.L(p, 'summary'))}</p>
-            <dl class="meta">{facts(p, artists)}</dl>
-          </div>''', ('entry', title))]
-        img2 = gal[1] if len(gal) > 1 else (gal[0] if gal else None)
-        out.append(('', 'Works', f'''
-          <div class="grid g-article">
-            <div class="article-main">
-              <blockquote class="pull big">{E(pick_quote(text))}</blockquote>
-              <div class="article-body">{PARA(text, 'body')}</div>
-            </div>
-            {IMG(img2, 'a-img', U('설치 전경', 'In place'), 1) if img2 else ''}
-          </div>''', None))
-        rest = [g for g in gal if g != img2][:3]
-        if rest:
-            caps = [U('디테일', 'Detail'), U('작품과 공간', 'Work and space'), U('주변 풍경', 'Surroundings')]
-            out.append(('', 'Works', f'''<div class="grid g-seq n{len(rest)}">{''.join(IMG(g, f's{k+1}', caps[k], k + 2) for k, g in enumerate(rest))}</div>''', None))
+    def F(p, key):
+        """A key of the project's `facts` (English falls back to Korean)."""
+        f = p.get('facts') or {}
+        if B.EN():
+            v = ((p.get('en') or {}).get('facts') or {}).get(key)
+            if v:
+                return v
+        return f.get(key) or ''
+
+    def names(p):
+        """Linked artists first, then `artist_names` (as on the site)."""
+        out = []
+        linked = p.get('artists') or ([p['artist']] if str(p.get('artist') or '').startswith('content/') else [])
+        for a in linked:
+            d = next((x for x in all_artists if x['_file'] == a), None)
+            if d:
+                out.append(B.L(d, 'name'))
+        out += [str(n) for n in (B.L(p, 'artist_names') or []) if n]
+        if not out and p.get('artist') and not str(p['artist']).startswith('content/'):
+            out.append(str(p['artist']))
         return out
 
-    def feature_right(p, n):
-        """One page: text left, half-page photo bleeding off the right edge, two details."""
-        gal = p.get('gallery') or []
-        title = work_title(p)
-        figs = ''.join(IMG(g, '', '', k + 2) for k, g in enumerate(gal[:2]))
-        return [('bleed-right', 'Works', f'''
-          <div class="fr-text">
-            <span class="mono num">FEATURE · PROJECT {n:02d}</span>
-            <h2 class="feature-title">{E(title)}</h2>
-            <p class="standfirst">{E(B.L(p, 'summary'))}</p>
-            <div class="fr-figs">{figs}</div>
-            <dl class="meta">{facts(p, artists)}</dl>
-          </div>
-          {IMG(p.get('cover'), 'fr-img', '', 1)}''', ('entry', title))]
+    def short_names(p):
+        n = names(p)
+        if len(n) < 4:
+            return ', '.join(n)
+        return U(f'{n[0]} 외 {len(n) - 1}인', f'{n[0]} and {len(n) - 1} others')
 
-    if featured:
-        P += feature(featured[0], 1)
-    rest_feat = featured[1:3]
-    for k, p in enumerate(rest_feat[-1:], 2):     # the last home feature gets the mirrored one-pager
-        P += feature_right(p, k)
-    others = [p for p in projects if p not in (featured[:1] + rest_feat[-1:])]
-    for start in range(0, len(others), 4):
-        chunk = others[start:start + 4]
-        cards = ''.join(f'''<article class="card">{IMG(p.get('cover'))}<span class="mono num">PROJECT {start + k + 3:02d}</span>
-            <h4>{E(work_title(p))}</h4>
-            <p class="mono meta-line">{E(' · '.join(x for x in (work_artist(p, artists), B.L(p, 'location'), B.L(p, 'place_type')) if not is_tbd(x)))}</p>
-            <p class="card-sum">{E(B.L(p, 'summary'))}</p></article>''' for k, p in enumerate(chunk))
-        P.append(('', 'Works', f'''
-          <h2 class="display h2">Also in this issue</h2>
-          <div class="cards cards-{len(chunk)}">{cards}</div>''', ('entry', 'Also in this issue') if start == 0 else None))
+    def stats(p):
+        cells = ''
+        for x in (p.get('stats') or [])[:4]:
+            cells += (f'<div class="stat"><span class="display s-v">{E(x.get("value"))}<small>{E(B.LI(x, "unit"))}</small></span>'
+                      f'<span class="s-l">{E(B.LI(x, "label"))}</span></div>')
+        return f'<div class="stats">{cells}</div>' if cells else ''
+
+    def case_meta(p):
+        rows = [(U('건축물', 'Building'), F(p, 'building')), (U('위치', 'Location'), F(p, 'location')),
+                (U('규모', 'Scale'), F(p, 'scale')), (U('연도', 'Year'), str(p.get('year') or '')),
+                (U('수행 범위', 'Scope'), B.L(p, 'scope'))]
+        return ''.join(f'<div><dt>{E(k)}</dt><dd>{E(v)}</dd></div>' for k, v in rows if not is_tbd(v))
+
+    def results(p):
+        return [r for r in (p.get('results') or []) if r.get('image')]
+
+    def case_single(p, n):
+        """Single-work case: half-page photo + figures, curatorial notes beside day / night, photo sequence."""
+        title = B.L(p, 'title')
+        work = f"{', '.join(names(p))} 《{B.L(p, 'work')}》"
+        out = [('bleed-left', 'Works', f'''
+          {IMG(p.get('cover_tall') or p.get('cover'), 'ft-img')}
+          <div class="ft-text">
+            <span class="mono num">CASE STUDY {n:02d} · {E(B.L(p, 'place_type'))}</span>
+            <h2 class="feature-title">{E(title)}</h2>
+            <p class="ft-work">{E(work)}</p>
+            <p class="standfirst">{E(B.L(p, 'tagline'))}</p>
+            {stats(p)}
+            <dl class="meta">{case_meta(p)}</dl>
+          </div>''', ('entry', title))]
+        dn = p.get('day_night') or {}
+        dec = ''.join(f'<li><span class="mono num">{k:02d}</span><h4>{E(B.LI(x, "kind"))}</h4><p>{E(B.LI(x, "decision"))}</p></li>'
+                      for k, x in enumerate(p.get('decisions') or [], 1))
+        pair = ''
+        if dn.get('day') and dn.get('night'):
+            pair = (f'<div class="dn">{IMG(dn["day"], "", U("주간", "Day"))}{IMG(dn["night"], "", U("야간", "Night"))}'
+                    f'<p class="dn-cap">{E(B.LI(dn, "caption"))}</p></div>')
+        out.append(('', 'Works', f'''
+          <div class="grid g-case2">
+            <div class="c2-main">
+              <blockquote class="pull big">{E(B.L(p, 'result_title'))}</blockquote>
+              <p class="lead c2-intro">{E(B.L(p, 'summary'))}</p>
+              <ol class="decisions">{dec}</ol>
+            </div>
+            {pair}
+          </div>''', None))
+        used = {p.get('cover_tall'), p.get('cover'), dn.get('day'), dn.get('night')}
+        rest = [r for r in results(p) if r['image'] not in used][:3]
+        if rest:
+            figs = ''.join(IMG(r['image'], f's{k+1}', B.LI(r, 'caption'), k + 1) for k, r in enumerate(rest))
+            out.append(('', 'Works', f'<div class="grid g-seq n{len(rest)}">{figs}</div>', None))
+        return out
+
+    def case_many(p, n):
+        """Many-artist case: half-page photo on the right + figures, one photo per artist, the works table."""
+        title = B.L(p, 'title')
+        who = names(p)
+        out = [('bleed-right', 'Works', f'''
+          <div class="fr-text">
+            <span class="mono num">CASE STUDY {n:02d} · {E(B.L(p, 'place_type'))}</span>
+            <h2 class="feature-title">{E(title)}</h2>
+            <p class="ft-work">{E(U(f"작가 {len(who)}인 · {B.L(p, 'work')}", f"{len(who)} artists · {B.L(p, 'work')}"))}</p>
+            <p class="standfirst">{E(B.L(p, 'tagline'))}</p>
+            {stats(p)}
+            <dl class="meta">{case_meta(p)}</dl>
+          </div>
+          {IMG(p.get('cover'), 'fr-img')}''', ('entry', title))]
+        firsts, seen = [], set()
+        for r in results(p):
+            g = r.get('group')
+            if g and g not in seen and ('설치 사진' in str(r.get('caption')) or 'nstall' in str(r.get('caption_en'))):
+                seen.add(g)
+                firsts.append(r)
+        cells = ''.join(IMG(r['image'], 'aw', B.LI(r, 'caption').split(' · ')[0]) for r in firsts)
+        out.append(('', 'Works', f'''
+          <div class="artist-wall">
+            <div class="aw-text"><span class="mono num">{U("작가별 설치 작품", "One work per artist")}</span>
+              <h3 class="aw-h">{E(B.L(p, 'result_title'))}</h3><p>{E(B.L(p, 'result_intro'))}</p></div>
+            {cells}
+          </div>''', None))
+        specs = p.get('specs') or []
+        if specs:
+            rows = ''
+            for x in specs:
+                size = U('확인 중', 'TBC') if x.get('size_pending') else B.LI(x, 'size')
+                rows += (f'<tr><td class="w">{E(B.LI(x, "work"))}</td><td class="mono">{E(size)}</td>'
+                         f'<td>{E(B.LI(x, "material"))}</td><td>{E(B.LI(x, "role"))}</td></tr>')
+            note = B.L(p, 'specs_note')
+            note_html = f'<p class="specs-note">{E(note)}</p>' if note else ''
+            out.append(('', 'Works', f'''
+              <div class="head-row"><h2 class="display h2">Selected works</h2><p class="mono tr-lead">{E(title)}</p></div>
+              <table class="specs"><thead><tr><th>{U("작품", "Work")}</th><th>{U("규격 (mm)", "Size (mm)")}</th><th>{U("재료", "Materials")}</th><th>{U("공간적 역할", "Spatial role")}</th></tr></thead>
+              <tbody>{rows}</tbody></table>{note_html}''', None))
+        return out
+
+    cases = [p for p in featured if p.get('case_study')] or [p for p in projects if p.get('case_study')]
+    for k, p in enumerate(cases, 1):
+        P += (case_many(p, k) if len(names(p)) > 1 else case_single(p, k))
+
+    # track record: every project on the site, newest first
+    track = sorted(projects, key=lambda p: (str(p.get('year') or '0'), -float(p.get('order', 99))), reverse=True)
+    years = sorted({str(p.get('year')) for p in track if p.get('year')})
+    span = f'{years[0]}–{years[-1]}' if years else ''
+    lead = U(f'{span} · 설치 실적 {len(track)}건', f'{span} · {len(track)} installations')
+    shown = [p for p in track if not p.get('case_study') and p.get('cover')][:12]
+    grid = ''
+    for p in shown:
+        place = ' · '.join(x for x in (B.L(p, 'location'), str(p.get('year') or '')) if x)
+        grid += (f'<article class="tr-card">{IMG(p.get("cover"))}<h4>{E(F(p, "building") or B.L(p, "title"))}</h4>'
+                 f'<p class="mono">{E(place)}</p><p class="tr-work">{E(B.L(p, "work"))} — {E(short_names(p))}</p></article>')
+    P.append(('', 'Works', f'''
+      <div class="head-row"><h2 class="display h2">Track record</h2><p class="mono tr-lead">{E(lead)}</p></div>
+      <div class="tr-grid">{grid}</div>''', ('entry', 'Track record')))
+    def index_table(chunk):
+        rows = ''
+        for p in chunk:
+            rows += (f'<tr><td class="mono">{E(str(p.get("year") or "—"))}</td>'
+                     f'<td><b>{E(F(p, "building") or B.L(p, "title"))}</b><small>{E(B.L(p, "location"))}</small></td>'
+                     f'<td>{E(B.L(p, "work"))}<small>{E(short_names(p))}</small></td><td class="u">{E(B.L(p, "place_type"))}</td></tr>')
+        return (f'<table class="index"><thead><tr><th>{U("연도", "Year")}</th><th>{U("건축물 · 지역", "Building · area")}</th>'
+                f'<th>{U("작품 · 작가", "Work · artist")}</th><th>{U("용도", "Use")}</th></tr></thead><tbody>{rows}</tbody></table>')
+    half = (len(track) + 1) // 2
+    P.append(('', 'Works', f'''
+      <div class="head-row"><h2 class="display h2">Project index</h2><p class="mono tr-lead">{E(lead)}</p></div>
+      <div class="index-cols">{index_table(track[:half])}{index_table(track[half:])}</div>''', ('entry', 'Project index')))
 
     # 04 People ----------------------------------------------------------------
     P.append(opener(CHAPTERS[3]))
@@ -314,23 +411,27 @@ def pages():
             <h3>{E(B.L(a, 'name'))}</h3><p class="mono pf-meta">{E(meta)}</p>
             {quote}<p class="pf-sum">{E(B.L(a, 'summary'))}</p></div>
         </article>'''
-    for i in range(0, len(artists), 2):
-        pair = artists[i:i + 2]
-        P.append(('', 'People', f'''<div class="profiles">{''.join(profile(a, i + k + 1) for k, a in enumerate(pair))}</div>''',
-                  ('entry', ' · '.join(B.L(a, 'name') for a in pair))))
 
     pt = wwd[3] if len(wwd) > 3 else {}
     pitems = ''.join(f'<li>{E(x)}</li>' for x in (B.LI(pt, 'items') or []))
-    alist = ''.join(f'<li><span class="a-n display">{k:02d}</span><span class="a-name">{E(B.L(a, "name"))}</span><span class="mono">{E(B.L(a, "medium"))}</span></li>' for k, a in enumerate(artists, 1))
-    P.append(('', 'People', f'''
-      <div class="grid g-partner">
-        <div>
+    alist = ''.join(f'<li><span class="a-n display">{k:02d}</span><span class="a-name">{E(B.L(a, "name"))}</span><span class="mono">{E(B.L(a, "medium"))}</span></li>'
+                    for k, a in enumerate(artists, 1))
+    partner = f'''<div class="partner-box">
           <span class="mono num">PARTNER</span>
           <h2 class="partner-name">{E(B.LI(pt, 'title'))}</h2>
           <ul class="chips">{pitems}</ul>
-        </div>
-        <div><span class="mono num">ARTISTS</span><ol class="a-index">{alist}</ol></div>
-      </div>''', ('entry', 'Partner')))
+          <span class="mono num pb-k">ARTISTS</span><ol class="a-index">{alist}</ol>
+        </div>'''
+    for i in range(0, len(artists), 2):
+        pair = artists[i:i + 2]
+        inner = ''.join(profile(a, i + k + 1) for k, a in enumerate(pair))
+        label = ' · '.join(B.L(a, 'name') for a in pair)
+        if len(pair) == 1:      # odd count: the last artist shares the page with the partner and the artist index
+            inner += partner
+            label += ' · Partner'
+        P.append(('', 'People', f'<div class="profiles">{inner}</div>', ('entry', label)))
+    if len(artists) % 2 == 0:
+        P.append(('', 'People', f'<div class="grid g-partner">{partner}</div>', ('entry', 'Partner')))
 
     # masthead -----------------------------------------------------------------
     rows = [(U('상호', 'Company'), B.L(company, 'name')), (U('대표', 'CEO'), B.L(company, 'ceo')),
@@ -579,6 +680,54 @@ blockquote{margin:0}
 .contact dt{color:#a9a4b6;margin-bottom:.5mm}.contact dd{margin:0;font-size:11pt}
 .back-logo{position:absolute;right:var(--m);bottom:calc(var(--m) + 5mm);width:62mm;color:var(--paper)}
 .back-logo .wordmark{width:100%;height:auto;display:block}
+/* case studies */
+:lang(ko) body{word-break:keep-all}
+.ft-work{font-size:10pt;font-weight:600;margin:-3mm 0 5mm;color:#2a2830}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:4mm 6mm;margin:0 0 2mm}
+.stat{border-top:1px solid var(--black);padding-top:2mm}
+.s-v{display:block;font-size:26pt;line-height:1}
+.s-v small{font-size:11pt;margin-left:.6mm;letter-spacing:0}
+.s-l{display:block;font-size:7.5pt;color:var(--muted);margin-top:1mm}
+.g-case2{grid-template-columns:7fr 5fr;gap:12mm}
+.c2-main{display:flex;flex-direction:column}
+.c2-intro{font-size:9.5pt;margin:5mm 0 0}
+.decisions{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:3mm 7mm;border-top:1px solid var(--black);padding-top:4mm}
+.decisions h4{font-size:9pt;margin:.5mm 0 1mm}
+.decisions p{font-size:7.6pt;line-height:1.6;margin:0;color:#333}
+.dn{display:grid;grid-template-rows:1fr 1fr auto;gap:4mm;min-height:0}
+.dn-cap{font-size:7.5pt;color:var(--muted);margin:0}
+.artist-wall{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr);gap:4mm 5mm;height:100%}
+.aw-text{display:flex;flex-direction:column;justify-content:flex-start}
+.aw-h{font-size:12pt;line-height:1.4;margin:2mm 0 3mm;letter-spacing:-.01em}
+.aw-text p{font-size:7.6pt;line-height:1.65;color:#333;margin:0}
+.aw{min-height:0}
+.aw figcaption{font-size:6.2pt}
+table.specs,table.index{width:100%;border-collapse:collapse;border-top:1px solid var(--black)}
+table.specs th,table.index th{font-family:var(--mono);font-size:6.5pt;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:400;text-align:left;padding:2mm 3mm 2mm 0;border-bottom:1px solid var(--black)}
+table.specs td{font-size:7.8pt;line-height:1.45;padding:2.2mm 3mm 2.2mm 0;border-bottom:1px solid var(--line);vertical-align:top}
+table.specs td.w{font-weight:600;width:24%}
+table.specs td.mono{font-size:7pt;white-space:nowrap;letter-spacing:0;text-transform:none}
+.specs-note{font-size:7.5pt;color:var(--muted);margin-top:3mm}
+.tr-lead{color:var(--muted);margin:0}
+.tr-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:5mm 4mm}
+.tr-card .frame{aspect-ratio:4/3;flex:none}
+.tr-card h4{font-size:8pt;line-height:1.35;margin:2mm 0 .8mm}
+.tr-card .mono{font-size:5.8pt;color:var(--muted);margin:0 0 .8mm;letter-spacing:.04em}
+.tr-work{font-size:6.8pt;line-height:1.45;margin:0;color:#333}
+.index-cols{display:grid;grid-template-columns:1fr 1fr;gap:8mm}
+table.index td{font-size:6.6pt;line-height:1.22;padding:.65mm 2.5mm .65mm 0;border-bottom:1px solid var(--line);vertical-align:top}
+table.index td small{display:block;font-size:5.9pt;color:var(--muted);margin-top:.1mm}
+table.index td b{font-weight:600}
+table.index td.mono{font-size:6.3pt;letter-spacing:0;text-transform:none;color:var(--muted);width:8mm}
+table.index td.u{width:17mm;color:var(--muted);font-size:6.2pt}
+.page .head-row .h2{margin-bottom:5mm}
+.partner-box{display:flex;flex-direction:column}
+.partner-box .chips{margin-bottom:8mm}
+.pb-k{margin-bottom:2mm}
+.partner-box .a-name{font-size:12pt}
+.partner-box .a-n{font-size:16pt}
+.partner-box .a-index li{padding:2.6mm 0}
+.g-partner .partner-box{grid-column:1/-1;max-width:150mm}
 '''
 
 

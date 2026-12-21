@@ -93,9 +93,9 @@ def hanja_font(find, weight, style):
 
 def main():
     find = fetch()
+    os.makedirs(OUT, exist_ok=True)
     for w, style in ((400, 'Regular'), (600, 'SemiBold')):
         hanja_font(find, w, style)
-    os.makedirs(OUT, exist_ok=True)
     for style in ('Regular', 'Medium', 'SemiBold', 'Bold'):
         shutil.copy(find(f'pretendard/**/static/alternative/Pretendard-{style}.ttf'), os.path.join(OUT, f'Pretendard-{style}.ttf'))
         print('font', f'_brochure/fonts/Pretendard-{style}.ttf')
