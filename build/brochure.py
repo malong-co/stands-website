@@ -115,6 +115,40 @@ CHAPTERS = [  # number, title, subtitle (ko, en), opener photo, focus
     ('04', 'People', ('작가와 파트너', 'Artists & partner'), 'img/artists/kim-byoungho/silent-propagations-236-2022.jpg', '50% 50%'),
 ]
 
+# Which service fits which client and situation (brochure 7–9 and the comparison page).
+# Questions are draft copy (2026-12). Deliverables for dealing and projects are still to be given by STANDS.
+SERVICE_FIT = {
+    'dealing': {
+        'q': ('공간과 컬렉션에 맞는 작품을 찾고 계신가요?', 'Looking for works that suit your space and collection?'),
+        'case': ('법인 컬렉션을 관리하거나, 호텔·오피스에 놓을 기존 작품을 찾아 컬렉션을 구성할 때',
+                 'When you manage a corporate collection, or need existing works for a hotel or office and want to build a collection'),
+        'existing': True,
+        'client': ('법인 · 호텔 · 오피스', 'Companies · hotels · offices'),
+        'review': ('해당 없음', 'Not required'), 'review_req': False,
+        'out_ko': [], 'out_en': [],
+    },
+    'projects': {
+        'q': ('브랜드와 공간을 위한 새 작품이 필요하신가요?', 'Need a new work for your brand or space?'),
+        'case': ('브랜드나 공간을 위해 새 작품을 의뢰하거나 전시를 기획할 때',
+                 'When you want to commission a new work or plan an exhibition for a brand or a space'),
+        'existing': False,
+        'client': ('브랜드 · 기업 · 공간 운영사', 'Brands · companies · space operators'),
+        'review': ('해당 없음', 'Not required'), 'review_req': False,
+        'out_ko': [], 'out_en': [],
+    },
+    'architectural': {
+        'q': ('설치 의무가 있는 건축물의 미술작품을 준비하고 계신가요?', 'Preparing the required artwork for a new building?'),
+        'case': ('설치 의무 대상 건축물로, 심의 절차를 포함해 작품을 진행해야 할 때',
+                 'When the building is required to install artwork and the project has to go through public review'),
+        'existing': False,
+        'client': ('시행사 · 건축주', 'Developers · building owners'),
+        'review': ('필수 · STANDS가 심의 대행', 'Required · STANDS handles the review'), 'review_req': True,
+        # from the four delivery phases on the case-study pages (site.yml case_phases)
+        'out_ko': ['작품 제안서', '배치도 · 투시도', '예산계획서', '심의도서', '제작 사양서', '설치계획서', '관리 매뉴얼'],
+        'out_en': ['Artwork proposal', 'Site plan · perspectives', 'Budget plan', 'Review documents', 'Fabrication specifications', 'Installation plan', 'Care manual'],
+    },
+}
+
 PF_POS = {'content/artists/artist-03.md': '22% 50%'}   # keep the subject in the tall profile crop
 
 
@@ -194,21 +228,54 @@ def pages():
       <div class="wwd-row">{cells}</div>
       <p class="closing">{E(B.L(about, 'closing'))}</p>''', ('entry', 'What we do')))
 
+    # which service fits which situation: comparison table, then one page per service with a tag block
+    fits = SERVICE_FIT
+    def tbd_or(v):
+        return f'<span class="tbd">{E(U("[산출물 입력]", "[Deliverables TBC]"))}</span>' if not v else ''.join(f'<li>{E(x)}</li>' for x in v)
+    def mark(on):
+        return '●' if on else '○'
+    heads = ''
     for i, sv in enumerate(services[:3]):
+        ill = f'img/illust/service-0{i+1}.svg'
+        art = f'<img src="{SRC(ill)}" alt="">' if os.path.exists(os.path.join(B.ROOT, ill)) else ''
+        heads += (f'<th><span class="cmp-ill">{art}</span><span class="mono num">{E(str(sv.get("label", "")).strip())}</span>'
+                  f'<span class="cmp-t">{E(B.LI(sv, "title").split("·")[0].strip())}</span></th>')
+    def row(label, cells, cls=''):
+        return f'<tr class="{cls}"><th scope="row" class="mono">{E(label)}</th>' + ''.join(f'<td>{c}</td>' for c in cells) + '</tr>'
+    fl = [fits[k] for k in ('dealing', 'projects', 'architectural')]
+    table = ''.join([
+        row(U('이럴 때', 'When'), [f'<b>{E(U(*f["q"]))}</b><span class="cmp-s">{E(U(*f["case"]))}</span>' for f in fl], 'q'),
+        row(U('작품', 'Work'), [f'<span class="dots">{mark(f["existing"])} {E(U("기존 작품", "Existing work"))}<br>{mark(not f["existing"])} {E(U("신규 제작", "New commission"))}</span>' for f in fl]),
+        row(U('주로 맡기는 곳', 'Typical client'), [E(U(*f['client'])) for f in fl]),
+        row(U('법적 심의', 'Public review'), [f'<b>{E(U(*f["review"]))}</b>' if f['review_req'] else E(U(*f['review'])) for f in fl]),
+        row(U('수행 범위', 'Scope'), [' · '.join(E(x) for x in (B.LI(wwd[k], 'items') if k < len(wwd) else []) or []) for k in range(3)]),
+    ])
+    P.append(('', 'Practice', f'''
+      <div class="head-row"><h2 class="display h2">Which service</h2><p class="mono tr-lead">{U("세 가지 서비스, 이렇게 다릅니다", "Three services, and how they differ")}</p></div>
+      <table class="compare"><thead><tr><th></th>{heads}</tr></thead><tbody>{table}</tbody></table>''', ('entry', 'Which service')))
+
+    for i, sv in enumerate(services[:3]):
+        f = fl[i]
         items = B.LI(wwd[i], 'items') if i < len(wwd) else []
         chips = ''.join(f'<li>{E(x)}</li>' for x in items or [])
-        ill = f'img/illust/service-0{i+1}.svg'
-        art = f'<img class="sv-ill" src="{SRC(ill)}" alt="">' if os.path.exists(os.path.join(B.ROOT, ill)) else ''
         label = str(sv.get('label', '')).strip()
         src, cap = sv_imgs[i]
+        out = f['out_ko'] if not B.EN() else f['out_en']
         P.append(('', 'Practice', f'''
           <div class="grid g-service{' flip' if i == 1 else ''}">
             <div class="sv-text">
               <span class="mono num">{E(label)}</span>
-              <h2 class="h-ko">{E(B.LI(sv, 'title'))}</h2>
-              <p class="lead">{E(B.LI(sv, 'text'))}</p>
-              <div class="facts"><span class="mono k">{U("수행 범위", "Scope")}</span><ul class="chips">{chips}</ul></div>
-              {art}
+              <h2 class="sv-q">{E(U(*f['q']))}</h2>
+              <p class="sv-title">{E(B.LI(sv, 'title'))}</p>
+              <p class="sv-lead">{E(B.LI(sv, 'text'))}</p>
+              <dl class="fit">
+                <div class="fit-case"><dt>{U("이런 경우", "When")}</dt><dd>{E(U(*f['case']))}</dd></div>
+                <div><dt>{U("작품", "Work")}</dt><dd class="dots">{mark(f['existing'])} {U("기존 작품", "Existing work")} &nbsp; {mark(not f['existing'])} {U("신규 제작", "New commission")}</dd></div>
+                <div><dt>{U("고객", "Client")}</dt><dd>{E(U(*f['client']))}</dd></div>
+                <div><dt>{U("심의", "Review")}</dt><dd>{f'<b>{E(U(*f["review"]))}</b>' if f['review_req'] else E(U(*f['review']))}</dd></div>
+                <div><dt>{U("수행 범위", "Scope")}</dt><dd><ul class="chips">{chips}</ul></dd></div>
+                <div><dt>{U("산출물", "Deliverables")}</dt><dd><ul class="chips out">{tbd_or(out)}</ul></dd></div>
+              </dl>
             </div>
             {IMG(src, 'sv-img', cap, i + 1)}
           </div>''', ('entry', B.LI(sv, 'title').split('·')[0].strip())))
@@ -728,6 +795,28 @@ table.index td.u{width:17mm;color:var(--muted);font-size:6.2pt}
 .partner-box .a-n{font-size:16pt}
 .partner-box .a-index li{padding:2.6mm 0}
 .g-partner .partner-box{grid-column:1/-1;max-width:150mm}
+/* services: comparison and fit */
+.compare{width:100%;border-collapse:collapse;table-layout:fixed}
+.compare thead th{text-align:left;vertical-align:bottom;padding:0 6mm 3mm 0;border-bottom:2px solid var(--black);font-weight:400}
+.compare thead th:first-child{width:30mm}
+.cmp-ill img{height:24mm;width:auto;display:block;margin-bottom:3mm}
+.cmp-t{display:block;font-size:13pt;font-weight:700;letter-spacing:-.01em;margin-top:1mm}
+.compare tbody th{text-align:left;vertical-align:top;color:var(--muted);font-weight:400;padding:3.5mm 4mm 3.5mm 0;border-bottom:1px solid var(--line)}
+.compare td{vertical-align:top;font-size:9pt;line-height:1.6;padding:3.5mm 6mm 3.5mm 0;border-bottom:1px solid var(--line)}
+.compare tr.q td b{display:block;font-size:11pt;line-height:1.45;letter-spacing:-.01em;margin-bottom:1.5mm}
+.cmp-s{display:block;font-size:8.3pt;color:#333}
+.dots{font-size:8.6pt;line-height:1.75}
+.sv-q{font-size:19pt;line-height:1.35;letter-spacing:-.025em;margin:3mm 0 3mm}
+.sv-title{font-size:9.5pt;font-weight:600;margin:0 0 2mm;color:var(--muted)}
+.sv-lead{font-size:9pt;line-height:1.7;margin:0 0 5mm}
+.fit{margin:0;display:grid;gap:0;border-top:1px solid var(--black)}
+.fit div{display:grid;grid-template-columns:20mm 1fr;align-items:baseline;padding:2.1mm 0;border-bottom:1px solid var(--line)}
+.fit dt{font-family:var(--mono);font-size:6.8pt;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.fit dd{margin:0;font-size:8.8pt;line-height:1.5}
+.fit .fit-case dd{font-weight:600}
+.fit .chips{margin:0;gap:1.2mm}
+.fit .chips li{font-size:7.6pt;padding:.3mm 2.2mm}
+.fit .chips.out li{border-color:var(--accent);color:#3a3741}
 '''
 
 
