@@ -261,13 +261,15 @@ def pages():
         label = str(sv.get('label', '')).strip()
         src, cap = sv_imgs[i]
         out = f['out_ko'] if not B.EN() else f['out_en']
+        ill = f'img/illust/service-0{i+1}.svg'
+        art = f'<img class="sv-ill" src="{SRC(ill)}" alt="">' if os.path.exists(os.path.join(B.ROOT, ill)) else ''
         P.append(('', 'Practice', f'''
           <div class="grid g-service{' flip' if i == 1 else ''}">
             <div class="sv-text">
               <span class="mono num">{E(label)}</span>
-              <h2 class="sv-q">{E(U(*f['q']))}</h2>
-              <p class="sv-title">{E(B.LI(sv, 'title'))}</p>
-              <p class="sv-lead">{E(B.LI(sv, 'text'))}</p>
+              <h2 class="h-ko">{E(B.LI(sv, 'title'))}</h2>
+              <p class="lead">{E(B.LI(sv, 'text'))}</p>
+              <h3 class="fit-q">{E(U(*f['q']))}</h3>
               <dl class="fit">
                 <div class="fit-case"><dt>{U("이런 경우", "When")}</dt><dd>{E(U(*f['case']))}</dd></div>
                 <div><dt>{U("작품", "Work")}</dt><dd class="dots">{mark(f['existing'])} {U("기존 작품", "Existing work")} &nbsp; {mark(not f['existing'])} {U("신규 제작", "New commission")}</dd></div>
@@ -276,6 +278,7 @@ def pages():
                 <div><dt>{U("수행 범위", "Scope")}</dt><dd><ul class="chips">{chips}</ul></dd></div>
                 <div><dt>{U("산출물", "Deliverables")}</dt><dd><ul class="chips out">{tbd_or(out)}</ul></dd></div>
               </dl>
+              {art}
             </div>
             {IMG(src, 'sv-img', cap, i + 1)}
           </div>''', ('entry', B.LI(sv, 'title').split('·')[0].strip())))
@@ -668,7 +671,7 @@ blockquote{margin:0}
 .facts{margin-top:6mm;border-top:1px solid var(--line);padding-top:5mm}
 .chips{display:flex;flex-wrap:wrap;gap:1.5mm}
 .chips li{border:1px solid var(--line);padding:.5mm 2.5mm;font-size:8.5pt;border-radius:10mm}
-.sv-ill{width:38mm;height:auto;margin-top:auto;align-self:flex-start}
+.sv-ill{width:30mm;height:auto;margin-top:auto;align-self:flex-start}
 /* method */
 .g-method{grid-template-columns:5fr 6fr;gap:14mm}
 .m-left{display:flex;flex-direction:column}
@@ -806,10 +809,8 @@ table.index td.u{width:17mm;color:var(--muted);font-size:6.2pt}
 .compare tr.q td b{display:block;font-size:11pt;line-height:1.45;letter-spacing:-.01em;margin-bottom:1.5mm}
 .cmp-s{display:block;font-size:8.3pt;color:#333}
 .dots{font-size:8.6pt;line-height:1.75}
-.sv-q{font-size:19pt;line-height:1.35;letter-spacing:-.025em;margin:3mm 0 3mm}
-.sv-title{font-size:9.5pt;font-weight:600;margin:0 0 2mm;color:var(--muted)}
-.sv-lead{font-size:9pt;line-height:1.7;margin:0 0 5mm}
-.fit{margin:0;display:grid;gap:0;border-top:1px solid var(--black)}
+.fit-q{font-size:11.5pt;line-height:1.4;letter-spacing:-.015em;margin:2mm 0 0;padding:4mm 0 3mm;border-top:1px solid var(--black)}
+.fit{margin:0;display:grid;gap:0;border-top:1px solid var(--line)}
 .fit div{display:grid;grid-template-columns:20mm 1fr;align-items:baseline;padding:2.1mm 0;border-bottom:1px solid var(--line)}
 .fit dt{font-family:var(--mono);font-size:6.8pt;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .fit dd{margin:0;font-size:8.8pt;line-height:1.5}
